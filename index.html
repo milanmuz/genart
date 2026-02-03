@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Global Intelligence - Deep Surveillance & Recursive Scan</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body { margin: 0; display: flex; height: 100vh; background: #000; color: #fff; font-family: 'Courier New', Courier, monospace; overflow: hidden; }
+        #main-container { display: flex; flex: 1; position: relative; width: 100%; height: 100%; }
+        #leaflet-map { flex: 2; background: #050505; z-index: 1; border-right: 2px solid #333; }
+        #sidebar { flex: 1.2; background: #0a0a0a; padding: 25px; z-index: 10; overflow-y: auto; box-shadow: inset 10px 0 20px rgba(0,0,0,0.8); }
+        
+        .active-focus { border-left: 6px solid var(--conflict-color); background: rgba(255,255,255,0.03); padding: 20px; border-radius: 4px; border-right: 1px solid #222; border-bottom: 1px solid #222; }
+        .conflict-header h2 { font-size: 1.4rem; margin: 0; color: #fff; text-transform: uppercase; letter-spacing: 2px; }
+        .conflict-description { font-size: 12.5px; color: #bbb; line-height: 1.6; margin: 15px 0; border-top: 1px solid #333; padding-top: 15px; text-align: justify; }
+        
+        .death-toll-box { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin: 20px 0; }
+        .toll-card { background: #111; border: 1px solid #444; padding: 15px; text-align: center; border-radius: 2px; position: relative; }
+        .toll-val { font-size: 22px; font-weight: bold; display: block; color: #00ff41; text-shadow: 0 0 10px rgba(0,255,65,0.5); }
+        .toll-label { font-size: 10px; color: #888; text-transform: uppercase; letter-spacing: 1px; }
+
+        #status { color: #00ff41; font-size: 14px; margin-bottom: 25px; padding: 12px; border: 1px solid #00ff41; background: rgba(0, 255, 65, 0.05); text-align: center; font-weight: bold; }
+        .country-tag { display: inline-block; background: #000; padding: 5px 10px; border-radius: 2px; margin: 3px; font-size: 11px; border: 1px solid var(--conflict-color); color: var(--conflict-color); font-weight: bold; }
+        
+        .hub-marker { border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 30px var(--conflict-color); background: var(--conflict-color) !important; z-index: 1000 !important; }
+        .actor-marker { border: 2px solid #fff; border-radius: 50%; background: var(--conflict-color) !important; box-shadow: 0 0 15px var(--conflict-color); }
+        
+        .tactical-line { stroke-dasharray: 8, 12; animation: dash 15s linear infinite; filter: drop-shadow(0 0 5px var(--conflict-color)); }
+        @keyframes dash { to { stroke-dashoffset: -100; } }
+    </style>
+</head>
+<body>
+
+<div id="main-container">
+    <div id="leaflet-map"></div>
+    <div id="sidebar">
+        <div id="status">INITIATING DEEP RECURSIVE SURVEILLANCE...</div>
+        <div id="info-panel">Awaiting Satellite Uplink...</div>
+    </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    const leafletMap = L.map('leaflet-map', { zoomControl: false }).setView([20, 0], 2);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png').addTo(leafletMap);
+
+    const theaterLines = L.featureGroup().addTo(leafletMap);
+    const markersGroup = L.featureGroup().addTo(leafletMap);
+    const territoriesGroup = L.featureGroup().addTo(leafletMap);
+    const statusEl = document.getElementById('status');
+    const infoEl = document.getElementById('info-panel');
+
+    function getConflictColor(index) {
+        return `hsl(${(index * 137.5) % 360}, 90%, 60%)`;
+    }
+
+    // DEEP RECURSIVE SEARCH: Exhaustive variations to find the richest data
+    async function getDeepIntel(title) {
+        const tryFetch = async (query) => {
+            const url = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query.replace(/ /g, '_'))}`;
+            try {
+                const res = await fetch(url);
+                if (!res.ok) return null;
+                const d = await res.json();
+                return (d.extract && d.extract.length > 200) ? d.extract : null;
+            } catch (e) { return null; }
+        };
+
+        const searchVariations = [
+            title, 
+            `${title} 2026`, 
+            `${title} 2025`, 
+            `${title} War`, 
+            `Timeline of ${title}`,
+            `${title} conflict`
+        ];
+
+        for (let query of searchVariations) {
+            let data = await tryFetch(query);
+            if (data) return data;
+        }
+
+        // Fallback: Use search API to find latest/most relevant matching article
+        const searchUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(title)}&format=json&origin=*`;
+        try {
+            const sRes = await fetch(searchUrl);
+            const sData = await sRes.json();
+            if (sData.query.search.length > 0) {
+                // Sort search results to find those containing years or 'War'
+                const sorted = sData.query.search.sort((a, b) => b.title.length - a.title.length);
+                for (let match of sorted) {
+                    let d = await tryFetch(match.title);
+                    if (d) return d;
+                }
+            }
+        } catch (e) {}
+
+        return "Extended surveillance data restricted. Deep scan failed to return sufficient narrative text for this theater.";
+    }
+
+    async function getPosition(query) {
+        const url = `https://en.wikipedia.org/w/api.php?action=query&prop=coordinates&titles=${encodeURIComponent(query)}&format=json&origin=*`;
+        try {
+            const res = await fetch(url);
+            const data = await res.json();
+            const pages = data.query.pages;
+            const pageId = Object.keys(pages)[0];
+            if (pages[pageId].coordinates) return [pages[pageId].coordinates[0].lat, pages[pageId].coordinates[0].lon];
+        } catch (e) {}
+        return null;
+    }
+
+    async function highlightTerritory(countryName, color) {
+        try {
+            const geoRes = await fetch('https://raw.githubusercontent.com/datasets/geo-boundaries-world-110m/master/countries.geojson');
+            const geoData = await geoRes.json();
+            L.geoJson(geoData, {
+                filter: (f) => f.properties.name.toLowerCase() === countryName.toLowerCase() || countryName.toLowerCase().includes(f.properties.name.toLowerCase()),
+                style: { color: color, weight: 2, fillColor: color, fillOpacity: 0.25 }
+            }).addTo(territoriesGroup);
+        } catch (e) {}
+    }
+
+    async function startSurveillanceCycle() {
+        const wikiUrl = `https://en.wikipedia.org/w/api.php?action=parse&page=List_of_ongoing_armed_conflicts&format=json&origin=*&prop=text`;
+        const resp = await fetch(wikiUrl);
+        const data = await resp.json();
+        const doc = new DOMParser().parseFromString(data.parse.text['*'], 'text/html');
+        
+        const allRows = Array.from(doc.querySelectorAll('table.wikitable tr')).filter(row => {
+            return row.cells.length >= 7 && /^\d{4}/.test(row.cells[0].innerText.trim());
+        });
+
+        while (true) {
+            for (let i = 0; i < allRows.length; i++) {
+                const row = allRows[i];
+                const color = getConflictColor(i);
+                
+                const name = row.cells[1].querySelector('a')?.innerText || row.cells[1].innerText.split('[')[0].trim();
+                const deaths2025 = row.cells[5].innerText.replace(/\[.*?\]/g, '').trim() || "0";
+                const deaths2026 = row.cells[6].innerText.replace(/\[.*?\]/g, '').trim() || "0";
+                
+                statusEl.textContent = `DEEP SCANNING: ${name.toUpperCase()}`;
+                
+                let hubCoords = await getPosition(name);
+                const actors = Array.from(row.cells[3].querySelectorAll('a'))
+                                    .map(a => a.innerText.trim())
+                                    .filter(n => n.length > 2 && !n.startsWith('['));
+
+                if (!hubCoords && actors.length > 0) hubCoords = await getPosition(actors[0]);
+
+                if (hubCoords) {
+                    markersGroup.clearLayers();
+                    theaterLines.clearLayers();
+                    territoriesGroup.clearLayers();
+                    
+                    leafletMap.flyTo(hubCoords, 5, { animate: true, duration: 2 });
+
+                    const hubIcon = L.divIcon({ 
+                        className: 'hub-marker', 
+                        html: `<div style="width:100%;height:100%;background:${color};border-radius:50%"></div>`,
+                        iconSize: [26, 26] 
+                    });
+                    L.marker(hubCoords, { icon: hubIcon }).addTo(markersGroup);
+
+                    for (const actor of actors) {
+                        const aCoords = await getPosition(actor);
+                        if (aCoords) {
+                            L.marker(aCoords, { icon: L.divIcon({ className: 'actor-marker', html: `<div style="width:100%;height:100%;background:${color};border-radius:50%"></div>`, iconSize: [12, 12] }) }).addTo(markersGroup);
+                            
+                            // THICK TACTICAL LINES
+                            L.polyline([hubCoords, aCoords], { 
+                                color: color, 
+                                weight: 4, 
+                                opacity: 0.8, 
+                                className: 'tactical-line' 
+                            }).addTo(theaterLines);
+                            
+                            await highlightTerritory(actor, color);
+                        }
+                    }
+                }
+
+                const summary = await getDeepIntel(name);
+                infoEl.innerHTML = `
+                    <div class="active-focus" style="--conflict-color: ${color}">
+                        <div class="toll-label">Confirmed War Theater</div>
+                        <h2 style="color:${color}">${name}</h2>
+                        <p class="conflict-description">${summary}</p>
+                        
+                        <div class="death-toll-box">
+                            <div class="toll-card">
+                                <span class="toll-label">2025 KIA Estimate</span>
+                                <span class="toll-val">${deaths2025}</span>
+                            </div>
+                            <div class="toll-card" style="border-color:#00ff41">
+                                <span class="toll-label">2026 LIVE TOLL</span>
+                                <span class="toll-val" style="color:#00ff41">${deaths2026}</span>
+                            </div>
+                        </div>
+                        
+                        <div class="toll-label">Verified Belligerents</div>
+                        <div style="margin-top:10px;">${actors.map(a => `<span class="country-tag" style="--conflict-color:${color}">${a}</span>`).join('')}</div>
+                    </div>
+                `;
+
+                await new Promise(r => setTimeout(r, 12000)); // 12 seconds per entry to allow for reading deeper intel
+            }
+        }
+    }
+
+    startSurveillanceCycle();
+</script>
+</body>
+</html>
